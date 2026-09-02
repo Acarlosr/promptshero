@@ -1,3 +1,5 @@
+<!-- Prompts Hero - self-hosted deployment: https://promptshero.vercel.app -->
+
 <h1 align="center">
   <a href="https://prompts.chat">
     <picture>
