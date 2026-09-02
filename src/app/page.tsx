@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { getTranslations } from "next-intl/server";
-import { ArrowRight, Star, Heart, Trophy, Users, HeartHandshake, Code, Lock, Building2, Github, GraduationCap, LogIn, Rocket, Quote, History } from "lucide-react";
+import { ArrowRight, Star, Heart, Trophy, Users, HeartHandshake, Code, Lock, Building2, Github, GraduationCap, LogIn, Rocket, Quote, History, Wand2, PenLine, ListChecks } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { getConfig } from "@/lib/config";
 import { Button } from "@/components/ui/button";
@@ -252,6 +252,39 @@ export default async function HomePage() {
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      </section>
+
+      {/* About Section */}
+      <section className="py-12 md:py-16 border-b">
+        <div className="container">
+          <div className="max-w-2xl mb-10">
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">{tHomepage("aboutTitle")}</h2>
+            <p className="mt-3 text-lg text-muted-foreground">{tHomepage("aboutSubtitle")}</p>
+          </div>
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="rounded-lg border p-6 space-y-3 bg-card">
+              <div className="h-10 w-10 rounded-md bg-primary/10 flex items-center justify-center">
+                <Wand2 className="h-5 w-5 text-primary" />
+              </div>
+              <h3 className="font-semibold">{tHomepage("aboutFeature1Title")}</h3>
+              <p className="text-sm text-muted-foreground leading-relaxed">{tHomepage("aboutFeature1Desc")}</p>
+            </div>
+            <div className="rounded-lg border p-6 space-y-3 bg-card">
+              <div className="h-10 w-10 rounded-md bg-primary/10 flex items-center justify-center">
+                <PenLine className="h-5 w-5 text-primary" />
+              </div>
+              <h3 className="font-semibold">{tHomepage("aboutFeature2Title")}</h3>
+              <p className="text-sm text-muted-foreground leading-relaxed">{tHomepage("aboutFeature2Desc")}</p>
+            </div>
+            <div className="rounded-lg border p-6 space-y-3 bg-card">
+              <div className="h-10 w-10 rounded-md bg-primary/10 flex items-center justify-center">
+                <ListChecks className="h-5 w-5 text-primary" />
+              </div>
+              <h3 className="font-semibold">{tHomepage("aboutFeature3Title")}</h3>
+              <p className="text-sm text-muted-foreground leading-relaxed">{tHomepage("aboutFeature3Desc")}</p>
+            </div>
           </div>
         </div>
       </section>

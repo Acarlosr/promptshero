@@ -555,6 +555,26 @@ export function Header({ authProvider = "credentials", allowRegistration = true 
             </Button>
           )}
 
+          {/* Language quick switcher (EN / ES / PT-BR) */}
+          <div className="hidden sm:flex items-center gap-0.5 mr-1">
+            {languages
+              .filter((lang) => ["en", "es", "pt"].includes(lang.code))
+              .map((lang) => (
+                <button
+                  key={lang.code}
+                  onClick={() => {
+                    analyticsSettings.changeLanguage(lang.code);
+                    setLocale(lang.code);
+                  }}
+                  className="rounded-[3px] overflow-hidden ring-offset-2 hover:ring-2 hover:ring-primary/40 transition-shadow"
+                  title={lang.name}
+                  aria-label={lang.name}
+                >
+                  <Image src={`/flags/${lang.code}.png`} alt={lang.name} width={20} height={14} className="block" />
+                </button>
+              ))}
+          </div>
+
           {/* Theme toggle */}
           <Button
             variant="ghost"
@@ -632,6 +652,7 @@ export function Header({ authProvider = "credentials", allowRegistration = true 
                           setLocale(lang.code);
                         }}
                       >
+                        <Image src={`/flags/${lang.code}.png`} alt="" width={20} height={14} className="mr-2 rounded-[2px]" />
                         {lang.name}
                       </DropdownMenuItem>
                     ))}
@@ -665,6 +686,7 @@ export function Header({ authProvider = "credentials", allowRegistration = true 
                         setLocale(lang.code);
                       }}
                     >
+                      <Image src={`/flags/${lang.code}.png`} alt="" width={20} height={14} className="mr-2 rounded-[2px]" />
                       {lang.name}
                     </DropdownMenuItem>
                   ))}

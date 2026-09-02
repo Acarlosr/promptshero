@@ -956,7 +956,15 @@
       "firstEver": "Η πρώτη βιβλιοθήκη Prompts στον κόσμο",
       "releasedOn": "Κυκλοφόρησε στις 5 Δεκεμβρίου 2022",
       "lovedByPioneers": "Αγαπημένο από τους πρωτοπόρους της AI"
-    }
+    },
+    "aboutTitle": "About the project",
+    "aboutSubtitle": "Prompts Hero is your space to build, organize and share AI prompts.",
+    "aboutFeature1Title": "Develop your prompts",
+    "aboutFeature1Desc": "Build, test and refine your AI prompts in one place, with versioning and organization.",
+    "aboutFeature2Title": "Write your way",
+    "aboutFeature2Desc": "No rigid format: write freely or structure with variables, context and examples however you think best.",
+    "aboutFeature3Title": "Create detailed prompts",
+    "aboutFeature3Desc": "Turn simple ideas into detailed prompts ready for ChatGPT, Claude, Gemini and more."
   },
   "notifications": {
     "title": "Ειδοποιήσεις",

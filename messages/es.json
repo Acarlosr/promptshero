@@ -956,7 +956,15 @@
       "firstEver": "La primera biblioteca de prompts del mundo",
       "releasedOn": "Lanzada el 5 de diciembre de 2022",
       "lovedByPioneers": "Amado por los pioneros de la IA"
-    }
+    },
+    "aboutTitle": "Sobre el proyecto",
+    "aboutSubtitle": "Prompts Hero es tu espacio para crear, organizar y compartir prompts de IA.",
+    "aboutFeature1Title": "Desarrolla tus prompts",
+    "aboutFeature1Desc": "Construye, prueba y refina tus prompts de IA en un solo lugar, con versiones y organización.",
+    "aboutFeature2Title": "Escribe a tu manera",
+    "aboutFeature2Desc": "Sin formatos rígidos: escribe libre o estructura con variables, contexto y ejemplos como prefieras.",
+    "aboutFeature3Title": "Crea prompts detallados",
+    "aboutFeature3Desc": "Convierte ideas simples en prompts detallados listos para ChatGPT, Claude, Gemini y más."
   },
   "notifications": {
     "title": "Notificaciones",
