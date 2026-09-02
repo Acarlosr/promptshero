@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import OpenAI from "openai";
 import { auth } from "@/lib/auth";
 import { getConfig } from "@/lib/config";
+import { disableReasoning } from "@/lib/ai/openrouter";
 
 const GENERATIVE_MODEL = process.env.OPENAI_GENERATIVE_MODEL || "gpt-4o-mini";
 
@@ -316,6 +317,7 @@ export async function POST(request: NextRequest) {
     }
 
     const response = await openai.chat.completions.create({
+      ...disableReasoning,
       model: GENERATIVE_MODEL,
       messages: [
         { role: "system", content: systemPrompt || SYSTEM_PROMPTS[type] },

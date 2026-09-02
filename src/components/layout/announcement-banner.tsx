@@ -24,54 +24,7 @@ export interface AnnouncementBannerConfig {
 
 // Edit this to change/disable the active announcement.
 // Set to `null` to hide the banner entirely.
-export const ACTIVE_ANNOUNCEMENT: AnnouncementBannerConfig | null = {
-  id: "latentshift-istanbul-2026",
-  message: (
-    <>
-      <Link
-        href="https://latentshift.ai/"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="hover:underline"
-      >
-        <span className="font-semibold">prompts.chat</span> is sponsoring to{" "}
-        <span className="font-semibold">LatentShift AI Conference</span> in 17
-        October 2026 in Istanbul
-      </Link>{" "}
-      ·{" "}
-      <Link
-        href="https://latentshift.ai/cfp/"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="font-semibold underline-offset-2 hover:underline"
-      >
-        CfPs are open until 15 Aug →
-      </Link>
-    </>
-  ),
-  messageShort: (
-    <>
-      <Link
-        href="https://latentshift.ai/"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="hover:underline"
-      >
-        <span className="font-semibold">prompts.chat</span> × LatentShift AI ·
-        Istanbul
-      </Link>{" "}
-      ·{" "}
-      <Link
-        href="https://latentshift.ai/cfp/"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="font-semibold underline-offset-2 hover:underline"
-      >
-        CfPs open until 15 Aug →
-      </Link>
-    </>
-  ),
-};
+export const ACTIVE_ANNOUNCEMENT: AnnouncementBannerConfig | null = null;
 
 export function AnnouncementBanner({
   announcement = ACTIVE_ANNOUNCEMENT,

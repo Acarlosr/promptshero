@@ -41,8 +41,8 @@ const playfairDisplay = Playfair_Display({
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXTAUTH_URL || "http://localhost:3000"),
   title: {
-    default: "prompts.chat - AI Prompts Community",
-    template: "%s | prompts.chat",
+    default: "Prompts Hero - AI Prompts Community",
+    template: "%s | Prompts Hero",
   },
   description:
     "Discover, collect, and share the best AI prompts for ChatGPT, Claude, Gemini, and more. Join the largest community of AI prompt engineers and creators.",
@@ -57,9 +57,9 @@ export const metadata: Metadata = {
     "AI assistant",
     "prompt templates",
   ],
-  authors: [{ name: "prompts.chat community" }],
-  creator: "prompts.chat",
-  publisher: "prompts.chat",
+  authors: [{ name: "Prompts Hero" }],
+  creator: "Prompts Hero",
+  publisher: "Prompts Hero",
   icons: {
     icon: [
       { url: "/favicon/favicon.svg", type: "image/svg+xml" },
@@ -71,13 +71,13 @@ export const metadata: Metadata = {
   },
   manifest: "/favicon/site.webmanifest",
   other: {
-    "apple-mobile-web-app-title": "prompts.chat",
+    "apple-mobile-web-app-title": "Prompts Hero",
   },
   openGraph: {
     type: "website",
     locale: "en_US",
-    siteName: "prompts.chat",
-    title: "prompts.chat - AI Prompts Community",
+    siteName: "Prompts Hero",
+    title: "Prompts Hero - AI Prompts Community",
     description:
       "Discover, collect, and share the best AI prompts for ChatGPT, Claude, Gemini, and more. Join the largest community of AI prompt engineers.",
     images: [
@@ -85,13 +85,13 @@ export const metadata: Metadata = {
         url: "/og.png",
         width: 1200,
         height: 630,
-        alt: "prompts.chat - AI Prompts Community",
+        alt: "Prompts Hero - AI Prompts Community",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "prompts.chat - AI Prompts Community",
+    title: "Prompts Hero - AI Prompts Community",
     description:
       "Discover, collect, and share the best AI prompts for ChatGPT, Claude, Gemini, and more.",
     images: ["/og.png"],
@@ -109,7 +109,7 @@ export const metadata: Metadata = {
     },
   },
   alternates: {
-    canonical: process.env.NEXTAUTH_URL || "https://prompts.chat",
+    canonical: process.env.NEXTAUTH_URL || "http://localhost:3000",
   },
 };
 
@@ -181,9 +181,6 @@ export default async function RootLayout({
   return (
     <html lang={locale} dir={isRtl ? "rtl" : "ltr"} suppressHydrationWarning className={themeClasses} style={themeStyles}>
       <head>
-        {process.env.GOOGLE_ADSENSE_ACCOUNT && (
-          <meta name="google-adsense-account" content={process.env.GOOGLE_ADSENSE_ACCOUNT} />
-        )}
         <WebsiteStructuredData />
       </head>
       <body className={`${fontClasses} antialiased`}>

@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { generateEmbedding, isAISearchEnabled } from "@/lib/ai/embeddings";
 import { loadPrompt, getSystemPrompt, interpolatePrompt } from "@/lib/ai/load-prompt";
 import { TYPE_DEFINITIONS } from "@/data/type-definitions";
+import { disableReasoning } from "@/lib/ai/openrouter";
 
 const IMPROVE_MODEL = process.env.OPENAI_IMPROVE_MODEL || "gpt-4o";
 
@@ -167,6 +168,7 @@ export async function improvePrompt(input: ImprovePromptInput): Promise<ImproveP
   // Call OpenAI
   const client = getOpenAIClient();
   const response = await client.chat.completions.create({
+    ...disableReasoning,
     model: IMPROVE_MODEL,
     messages: [
       { role: "system", content: systemPrompt },

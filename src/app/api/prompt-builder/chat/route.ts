@@ -7,6 +7,7 @@ import {
   executeToolCall,
   type PromptBuilderState,
 } from "@/lib/ai/prompt-builder-tools";
+import { disableReasoning } from "@/lib/ai/openrouter";
 import { loadPrompt, getSystemPrompt } from "@/lib/ai/load-prompt";
 
 const promptBuilderAgentPrompt = loadPrompt("src/app/api/prompt-builder/chat/prompt-builder-agent.prompt.yml");
@@ -207,6 +208,7 @@ CRITICAL: When editing content, you MUST preserve the FULL content above. Do NOT
 
         // Use streaming for the final response
         const response = await openai.chat.completions.create({
+          ...disableReasoning,
           model: GENERATIVE_MODEL,
           messages: openaiMessages,
           tools: PROMPT_BUILDER_TOOLS,

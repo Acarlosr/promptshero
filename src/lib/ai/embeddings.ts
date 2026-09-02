@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getConfig } from "@/lib/config";
 import { loadPrompt, getSystemPrompt } from "./load-prompt";
+import { disableReasoning } from "@/lib/ai/openrouter";
 
 const queryTranslatorPrompt = loadPrompt("src/lib/ai/query-translator.prompt.yml");
 
@@ -34,6 +35,7 @@ export async function translateQueryToEnglish(query: string): Promise<string> {
   
   try {
     const response = await client.chat.completions.create({
+      ...disableReasoning,
       model: TRANSLATION_MODEL,
       messages: [
         {

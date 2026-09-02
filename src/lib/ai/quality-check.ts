@@ -1,5 +1,6 @@
 import OpenAI from "openai";
 import { loadPrompt, getSystemPrompt } from "./load-prompt";
+import { disableReasoning } from "@/lib/ai/openrouter";
 
 const qualityCheckPrompt = loadPrompt("src/lib/ai/quality-check.prompt.yml");
 
@@ -109,6 +110,7 @@ Content:
 ${content}`;
 
     const response = await client.chat.completions.create({
+      ...disableReasoning,
       model: GENERATIVE_MODEL,
       messages: [
         { role: "system", content: systemPrompt },

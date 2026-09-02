@@ -1,5 +1,6 @@
 import { DiscoveryPrompts } from "@/components/prompts/discovery-prompts";
 import { StructuredData } from "@/components/seo/structured-data";
+import { GradientBackground } from "@/components/ui/gradient-backgrounds";
 import { db } from "@/lib/db";
 
 export default async function DiscoverPage() {
@@ -43,8 +44,13 @@ export default async function DiscoverPage() {
           ],
         }}
       />
-      <div className="flex flex-col">
-        <DiscoveryPrompts />
+      <div className="relative">
+        <div className="absolute inset-x-0 top-0 h-[480px] overflow-hidden">
+          <GradientBackground />
+        </div>
+        <div className="relative z-10 flex flex-col">
+          <DiscoveryPrompts />
+        </div>
       </div>
     </>
   );

@@ -10,6 +10,7 @@ import {
   EXAMPLE_CHAT,
   DEFAULT_CODE,
 } from "@/components/ide/examples";
+import { disableReasoning } from "@/lib/ai/openrouter";
 
 const generateExamplePrompt = loadPrompt("src/lib/ai/generate-example.prompt.yml");
 
@@ -226,6 +227,7 @@ ${DEFAULT_CODE}
     ];
 
     const response = await openai.chat.completions.create({
+      ...disableReasoning,
       model: GENERATIVE_MODEL,
       messages,
       temperature: generateExamplePrompt.modelParameters?.temperature || 0.9,

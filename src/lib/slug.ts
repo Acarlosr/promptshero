@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { disableReasoning } from "@/lib/ai/openrouter";
 
 let openai: OpenAI | null = null;
 
@@ -54,6 +55,7 @@ export async function translateToEnglish(text: string): Promise<string> {
 
   try {
     const response = await client.chat.completions.create({
+      ...disableReasoning,
       model: GENERATIVE_MODEL,
       messages: [
         { 

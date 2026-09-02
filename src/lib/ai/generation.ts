@@ -1,6 +1,7 @@
 import OpenAI from "openai";
 import { getConfig } from "@/lib/config";
 import { loadPrompt, getSystemPrompt, interpolatePrompt } from "./load-prompt";
+import { disableReasoning } from "@/lib/ai/openrouter";
 
 const translatePrompt = loadPrompt("src/lib/ai/translate.prompt.yml");
 const sqlGenerationPrompt = loadPrompt("src/lib/ai/sql-generation.prompt.yml");
@@ -41,6 +42,7 @@ export async function translateContent(content: string, targetLanguage: string):
   );
 
   const response = await client.chat.completions.create({
+    ...disableReasoning,
     model: GENERATIVE_MODEL,
     messages: [
       { role: "system", content: systemPrompt },
@@ -64,6 +66,7 @@ export async function generateSQL(prompt: string): Promise<string> {
   const systemPrompt = getSystemPrompt(sqlGenerationPrompt);
 
   const response = await client.chat.completions.create({
+    ...disableReasoning,
     model: GENERATIVE_MODEL,
     messages: [
       { role: "system", content: systemPrompt },
