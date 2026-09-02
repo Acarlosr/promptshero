@@ -37,7 +37,7 @@ const getCategories = unstable_cache(
     });
   },
   ["categories"],
-  { tags: ["categories"] }
+  { tags: ["categories"], revalidate: 60 }
 );
 
 // Query for pinned categories (cached)
@@ -55,7 +55,7 @@ const getPinnedCategories = unstable_cache(
     });
   },
   ["pinned-categories"],
-  { tags: ["categories"] }
+  { tags: ["categories"], revalidate: 60 }
 );
 
 // Query for tags (cached)
@@ -66,7 +66,7 @@ const getTags = unstable_cache(
     });
   },
   ["tags"],
-  { tags: ["tags"] }
+  { tags: ["tags"], revalidate: 60 }
 );
 
 // Query for prompts list (cached)
@@ -157,7 +157,7 @@ function getCachedPrompts(
       };
     },
     ["prompts", cacheKey],
-    { tags: ["prompts"] }
+    { tags: ["prompts"], revalidate: 60 }
   )();
 }
 
