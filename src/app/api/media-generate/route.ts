@@ -1,11 +1,38 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { isPrivateUrl } from "@/lib/webhook";
 import {
   getMediaGeneratorPlugin,
   getAvailableModels,
   isMediaGenerationAvailable,
 } from "@/lib/plugins/media-generators";
+
+const mediaGenerateSchema = z.object({
+  prompt: z.string().trim().min(1, "Prompt is required").max(4000, "Prompt is too long"),
+  model: z.string().trim().min(1, "Model is required").max(120),
+  provider: z.string().trim().min(1, "Provider is required").max(64),
+  type: z.enum(["image", "video", "audio"]),
+  inputImageUrl: z
+    .string()
+    .url("Invalid input image URL")
+    .refine(
+      (url) => {
+        try {
+          const parsed = new URL(url);
+          return (parsed.protocol === "https:" || parsed.protocol === "http:") && !isPrivateUrl(url);
+        } catch {
+          return false;
+        }
+      },
+      { message: "Input image URL must be a valid public HTTP(S) URL" }
+    )
+    .optional()
+    .or(z.literal("")),
+  resolution: z.string().max(64).optional(),
+  aspectRatio: z.enum(["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"]).optional(),
+});
 
 export async function GET() {
   const session = await auth();
@@ -49,45 +76,20 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  let creditReserved = false;
+
   try {
-    // Check user's credits and flagged status
-    const user = await db.user.findUnique({
-      where: { id: session.user.id },
-      select: {
-        generationCreditsRemaining: true,
-        flagged: true,
-      },
-    });
-
-    if (!user) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 });
-    }
-
-    // Block flagged users
-    if (user.flagged) {
-      return NextResponse.json(
-        { error: "Your account has been flagged. Media generation is disabled." },
-        { status: 403 }
-      );
-    }
-
-    // Check credits
-    if (user.generationCreditsRemaining <= 0) {
-      return NextResponse.json(
-        { error: "No generation credits remaining. Credits reset daily." },
-        { status: 403 }
-      );
-    }
-
     const body = await request.json();
-    const { prompt, model, provider, type, inputImageUrl, resolution, aspectRatio } = body;
+    const parsed = mediaGenerateSchema.safeParse(body);
 
-    if (!prompt || !model || !provider || !type) {
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: "Missing required fields: prompt, model, provider, type" },
+        { error: parsed.error.issues[0]?.message || "Invalid request body" },
         { status: 400 }
       );
     }
+
+    const { prompt, model, provider, type, inputImageUrl, resolution, aspectRatio } = parsed.data;
 
     const plugin = getMediaGeneratorPlugin(provider);
 
@@ -105,23 +107,56 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const task = await plugin.startGeneration({
-      prompt,
-      model,
-      type,
-      inputImageUrl,
-      resolution,
-      aspectRatio,
-    });
-
-    // Deduct one credit after successful generation start
-    await db.user.update({
-      where: { id: session.user.id },
+    // Atomically reserve one credit before invoking the external generation API
+    // to prevent TOCTOU race conditions under concurrent requests.
+    const reservation = await db.user.updateMany({
+      where: {
+        id: session.user.id,
+        flagged: false,
+        generationCreditsRemaining: { gt: 0 },
+      },
       data: {
         generationCreditsRemaining: {
           decrement: 1,
         },
       },
+    });
+
+    if (reservation.count === 0) {
+      const user = await db.user.findUnique({
+        where: { id: session.user.id },
+        select: {
+          generationCreditsRemaining: true,
+          flagged: true,
+        },
+      });
+
+      if (!user) {
+        return NextResponse.json({ error: "User not found" }, { status: 404 });
+      }
+
+      if (user.flagged) {
+        return NextResponse.json(
+          { error: "Your account has been flagged. Media generation is disabled." },
+          { status: 403 }
+        );
+      }
+
+      return NextResponse.json(
+        { error: "No generation credits remaining. Credits reset daily." },
+        { status: 403 }
+      );
+    }
+
+    creditReserved = true;
+
+    const task = await plugin.startGeneration({
+      prompt,
+      model,
+      type,
+      inputImageUrl: inputImageUrl || undefined,
+      resolution,
+      aspectRatio,
     });
 
     return NextResponse.json({
@@ -132,9 +167,25 @@ export async function POST(request: NextRequest) {
       provider,
     });
   } catch (error) {
+    // Refund reserved credit if generation failed to start
+    if (creditReserved) {
+      try {
+        await db.user.update({
+          where: { id: session.user.id },
+          data: {
+            generationCreditsRemaining: {
+              increment: 1,
+            },
+          },
+        });
+      } catch (refundError) {
+        console.error("Failed to refund generation credit:", refundError);
+      }
+    }
+
     console.error("Media generation error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Generation failed" },
+      { error: "Generation failed. Please try again later." },
       { status: 500 }
     );
   }

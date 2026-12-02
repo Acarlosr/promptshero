@@ -167,11 +167,20 @@ async function buildAuthConfig() {
             token.locale = dbUser.locale;
             token.name = dbUser.name;
             token.picture = dbUser.avatar;
+            token.refreshedAt = Date.now();
           }
         }
 
-        // On subsequent requests, verify user exists and refresh data
-        if (token.id && !user) {
+        // Periodically revalidate user existence and role/profile changes (every 5 minutes)
+        // or immediately on explicit session update / missing fields.
+        const JWT_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
+        const shouldRefresh =
+          trigger === "update" ||
+          !token.username ||
+          !token.refreshedAt ||
+          Date.now() - (token.refreshedAt as number) > JWT_REFRESH_INTERVAL_MS;
+
+        if (token.id && !user && shouldRefresh) {
           const dbUser = await db.user.findUnique({
             where: { id: token.id as string },
             select: { id: true, role: true, username: true, locale: true, name: true, avatar: true },
@@ -182,14 +191,12 @@ async function buildAuthConfig() {
             return null;
           }
 
-          // Update token with latest user data on explicit update or if data missing
-          if (trigger === "update" || !token.username) {
-            token.role = dbUser.role;
-            token.username = dbUser.username;
-            token.locale = dbUser.locale;
-            token.name = dbUser.name;
-            token.picture = dbUser.avatar;
-          }
+          token.role = dbUser.role;
+          token.username = dbUser.username;
+          token.locale = dbUser.locale;
+          token.name = dbUser.name;
+          token.picture = dbUser.avatar;
+          token.refreshedAt = Date.now();
         }
 
         return token;
@@ -242,5 +249,6 @@ declare module "@auth/core/jwt" {
     locale: string;
     name?: string | null;
     picture?: string | null;
+    refreshedAt?: number;
   }
 }

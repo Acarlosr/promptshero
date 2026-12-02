@@ -105,11 +105,14 @@ const languages = [
 
 interface HeaderProps {
   authProvider?: string;
+  authProviders?: string[];
   allowRegistration?: boolean;
 }
 
-export function Header({ authProvider = "credentials", allowRegistration = true }: HeaderProps) {
-  const isOAuth = authProvider !== "credentials";
+export function Header({ authProvider = "credentials", authProviders, allowRegistration = true }: HeaderProps) {
+  const isOAuth = authProviders && authProviders.length > 0
+    ? authProviders.some((p) => p !== "credentials")
+    : authProvider !== "credentials";
   const { data: session } = useSession();
   const t = useTranslations();
   const { theme, setTheme } = useTheme();

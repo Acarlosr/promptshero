@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { translateContent } from "@/lib/ai/generation";
+import { aiGenerationLimiter } from "@/lib/rate-limit";
 import { z } from "zod";
 
 const translateSchema = z.object({
-  content: z.string().min(1),
-  targetLanguage: z.string().min(1),
+  content: z.string().trim().min(1, "Content is required").max(15000, "Content is too long"),
+  targetLanguage: z.string().trim().min(1).max(64),
 });
 
 export async function POST(request: NextRequest) {
@@ -15,6 +16,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       { error: "Unauthorized" },
       { status: 401 }
+    );
+  }
+
+  const rateLimit = aiGenerationLimiter.check(`translate:${session.user.id}`);
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      { error: "Rate limit exceeded. Please try again later." },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+      }
     );
   }
 

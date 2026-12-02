@@ -1,8 +1,9 @@
 import Link from "next/link";
+import config from "@/../prompts.config";
 
 export const metadata = {
-  title: "Privacy Policy - prompts.chat",
-  description: "Privacy Policy for prompts.chat",
+  title: `Privacy Policy - ${config.branding.name}`,
+  description: `Privacy Policy for ${config.branding.name}`,
 };
 
 export default function PrivacyPage() {
@@ -18,7 +19,7 @@ export default function PrivacyPage() {
         <section className="space-y-3">
           <h2 className="text-lg font-semibold">Overview</h2>
           <p className="text-muted-foreground">
-            prompts.chat is an open-source platform for collecting, organizing, and sharing AI prompts. 
+            {config.branding.name} is an open-source platform for collecting, organizing, and sharing AI prompts. 
             All prompts shared on this platform are released under the{" "}
             <Link href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">
               CC0 (Creative Commons Zero)

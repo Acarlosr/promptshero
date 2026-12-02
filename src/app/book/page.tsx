@@ -40,15 +40,15 @@ export async function generateMetadata(): Promise<Metadata> {
     ],
     authors: [{ name: "Fatih Kadir Akın", url: "https://github.com/f" }],
     creator: "Fatih Kadir Akın",
-    publisher: "prompts.chat",
+    publisher: "Prompts Hero",
     openGraph: {
       title,
       description,
-      url: "https://prompts.chat/book",
-      siteName: "prompts.chat",
+      url: `${process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || "http://localhost:3000"}/book`,
+      siteName: "Prompts Hero",
       images: [
         {
-          url: "https://prompts.chat/book-cover-photo.jpg",
+          url: `${process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || "http://localhost:3000"}/book-cover-photo.jpg`,
           width: 1200,
           height: 630,
           alt: title,
@@ -61,11 +61,10 @@ export async function generateMetadata(): Promise<Metadata> {
       card: "summary_large_image",
       title,
       description,
-      images: ["https://prompts.chat/book-cover-photo.jpg"],
-      creator: "@fkadev",
+      images: [`${process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || "http://localhost:3000"}/book-cover-photo.jpg`],
     },
     alternates: {
-      canonical: "https://prompts.chat/book",
+      canonical: `${process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || "http://localhost:3000"}/book`,
     },
     robots: {
       index: true,
@@ -95,11 +94,11 @@ const jsonLd = {
   },
   publisher: {
     "@type": "Organization",
-    name: "prompts.chat",
-    url: "https://prompts.chat",
+    name: "Prompts Hero",
+    url: process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || "http://localhost:3000",
   },
-  url: "https://prompts.chat/book",
-  image: "https://prompts.chat/book-cover-photo.jpg",
+  url: `${process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || "http://localhost:3000"}/book`,
+  image: `${process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || "http://localhost:3000"}/book-cover-photo.jpg`,
   inLanguage: "en",
   genre: ["Technology", "Education", "Artificial Intelligence"],
   about: {

@@ -53,7 +53,7 @@ function createMockRes(): NextApiResponse & {
 } {
   const res = {
     _status: 200,
-    _json: null,
+    _json: null as unknown,
     _headers: {} as Record<string, string>,
     _ended: false,
     status(code: number) {
@@ -82,7 +82,7 @@ function createMockRes(): NextApiResponse & {
 }
 
 describe("MCP API handler - HTTP method routing", () => {
-  let handler: (req: NextApiRequest, res: NextApiResponse) => Promise<void>;
+  let handler: (req: NextApiRequest, res: NextApiResponse) => Promise<void | NextApiResponse>;
 
   beforeEach(async () => {
     vi.clearAllMocks();

@@ -4,6 +4,7 @@ import { improvePrompt } from "@/lib/ai/improve-prompt";
 import { db } from "@/lib/db";
 import { isValidApiKeyFormat } from "@/lib/api-key";
 import { auth } from "@/lib/auth";
+import { aiGenerationLimiter } from "@/lib/rate-limit";
 
 const requestSchema = z.object({
   prompt: z.string().min(1, "Prompt is required").max(10000, "Prompt too long"),
@@ -43,6 +44,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: "Authentication required. Please log in or provide a valid API key." },
         { status: 401 }
+      );
+    }
+
+    const rateLimit = aiGenerationLimiter.check(`improve:${user.id}`);
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { error: "Rate limit exceeded. Please try again later." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+        }
       );
     }
 

@@ -3,7 +3,7 @@ import Image from "next/image";
 import { getTranslations } from "next-intl/server";
 import { ArrowRight, Star, Heart, Trophy, Users, HeartHandshake, Code, Lock, Building2, Github, GraduationCap, LogIn, Rocket, Quote, History, Wand2, PenLine, ListChecks } from "lucide-react";
 import { auth } from "@/lib/auth";
-import { getConfig } from "@/lib/config";
+import { getConfig, getAuthProviders } from "@/lib/config";
 import { Button } from "@/components/ui/button";
 import { DiscoveryPrompts } from "@/components/prompts/discovery-prompts";
 import { HeroCategories } from "@/components/prompts/hero-categories";
@@ -25,9 +25,11 @@ export default async function HomePage() {
   const session = await auth();
   const config = await getConfig();
   
-  const isOAuth = config.auth.provider !== "credentials";
+  const authProviders = getAuthProviders(config);
+  const isOAuth = authProviders.some((p) => p !== "credentials");
+  const hasCredentials = authProviders.includes("credentials");
   // Show register button only for non-logged-in users
-  const showRegisterButton = !session && (isOAuth || (config.auth.provider === "credentials" && config.auth.allowRegistration));
+  const showRegisterButton = !session && (isOAuth || (hasCredentials && config.auth.allowRegistration));
 
   const useCloneBranding = config.homepage?.useCloneBranding ?? false;
   const aiGenerationEnabled = config.features?.aiGeneration ?? false;

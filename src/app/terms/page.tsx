@@ -1,8 +1,9 @@
 import Link from "next/link";
+import config from "@/../prompts.config";
 
 export const metadata = {
-  title: "Terms of Service - prompts.chat",
-  description: "Terms of Service for prompts.chat",
+  title: `Terms of Service - ${config.branding.name}`,
+  description: `Terms of Service for ${config.branding.name}`,
 };
 
 export default function TermsPage() {
@@ -18,7 +19,7 @@ export default function TermsPage() {
         <section className="space-y-3">
           <h2 className="text-lg font-semibold">Acceptance of Terms</h2>
           <p className="text-muted-foreground">
-            By accessing and using prompts.chat, you agree to be bound by these Terms of Service. 
+            By accessing and using {config.branding.name}, you agree to be bound by these Terms of Service. 
             If you do not agree to these terms, please do not use the service.
           </p>
         </section>
@@ -26,7 +27,7 @@ export default function TermsPage() {
         <section className="space-y-3">
           <h2 className="text-lg font-semibold">Description of Service</h2>
           <p className="text-muted-foreground">
-            prompts.chat is an open-source platform for collecting, organizing, and sharing AI prompts. 
+            {config.branding.name} is an open-source platform for collecting, organizing, and sharing AI prompts. 
             The service allows users to create, discover, and share prompts for use with AI language models.
           </p>
         </section>
@@ -138,7 +139,7 @@ export default function TermsPage() {
             <Link href="/docs/self-hosting" className="underline hover:text-foreground">
               deploy your own private instance
             </Link>{" "}
-            of prompts.chat. Self-hosted instances operate independently and are not subject to our content moderation policies.
+            of {config.branding.name}. Self-hosted instances operate independently and are not subject to our content moderation policies.
           </p>
         </section>
 

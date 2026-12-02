@@ -25,9 +25,10 @@ interface AuthenticatedUser {
   mcpPromptsPublicByDefault: boolean;
 }
 
-// In-memory auth cache for warm function instances (5-min TTL)
+// In-memory auth cache for warm function instances (5-min TTL, bounded size)
 const authCache = new Map<string, { user: AuthenticatedUser | null; expiry: number }>();
 const AUTH_CACHE_TTL = 5 * 60 * 1000;
+const AUTH_CACHE_MAX_SIZE = 2000;
 
 async function authenticateApiKey(apiKey: string | null): Promise<AuthenticatedUser | null> {
   if (!apiKey || !isValidApiKeyFormat(apiKey)) {
@@ -48,6 +49,12 @@ async function authenticateApiKey(apiKey: string | null): Promise<AuthenticatedU
     },
   });
 
+  if (authCache.size >= AUTH_CACHE_MAX_SIZE) {
+    const oldestKey = authCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      authCache.delete(oldestKey);
+    }
+  }
   authCache.set(apiKey, { user, expiry: Date.now() + AUTH_CACHE_TTL });
   return user;
 }
@@ -110,9 +117,10 @@ interface ServerOptions {
 }
 
 function createServer(options: ServerOptions = {}) {
+  const serverName = slugify(appConfig.branding.name || "prompts-hero") || "prompts-hero";
   const server = new McpServer(
     {
-      name: "prompts-chat",
+      name: serverName,
       version: "1.0.0",
     },
     {

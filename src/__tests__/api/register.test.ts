@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { POST } from "@/app/api/auth/register/route";
 import { db } from "@/lib/db";
 import { getConfig } from "@/lib/config";
+import { authRegisterLimiter } from "@/lib/rate-limit";
 
 // Mock dependencies
 vi.mock("@/lib/db", () => ({
@@ -36,11 +37,12 @@ function createRequest(body: object): Request {
 describe("POST /api/auth/register", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    authRegisterLimiter.reset();
     // Default: registration is enabled
     vi.mocked(getConfig).mockResolvedValue({
       auth: { allowRegistration: true, providers: [] },
-      features: {},
-    });
+      features: { privatePrompts: true, changeRequests: true, categories: true, tags: true },
+    } as unknown as Awaited<ReturnType<typeof getConfig>>);
     // Default: no existing users
     vi.mocked(db.user.findUnique).mockResolvedValue(null);
     vi.mocked(db.user.findFirst).mockResolvedValue(null);
@@ -140,8 +142,8 @@ describe("POST /api/auth/register", () => {
     it("should return 403 when registration is disabled", async () => {
       vi.mocked(getConfig).mockResolvedValue({
         auth: { allowRegistration: false, providers: [] },
-        features: {},
-      });
+        features: { privatePrompts: true, changeRequests: true, categories: true, tags: true },
+      } as unknown as Awaited<ReturnType<typeof getConfig>>);
 
       const request = createRequest({
         name: "Test User",
@@ -280,13 +282,12 @@ describe("POST /api/auth/register", () => {
         email: "test@example.com",
         password: "hashed_password",
         emailVerified: null,
-        image: null,
+        avatar: null,
         role: "USER",
         bio: null,
-        credits: 0,
         createdAt: new Date(),
         updatedAt: new Date(),
-      });
+      } as never);
 
       const request = createRequest({
         name: "Test User",
@@ -314,13 +315,12 @@ describe("POST /api/auth/register", () => {
         email: "test@example.com",
         password: "hashed_password",
         emailVerified: null,
-        image: null,
+        avatar: null,
         role: "USER",
         bio: null,
-        credits: 0,
         createdAt: new Date(),
         updatedAt: new Date(),
-      });
+      } as never);
 
       const request = createRequest({
         name: "  Test User  ",
@@ -351,13 +351,12 @@ describe("POST /api/auth/register", () => {
         email: "test@example.com",
         password: "hashed_password",
         emailVerified: null,
-        image: null,
+        avatar: null,
         role: "USER",
         bio: null,
-        credits: 0,
         createdAt: new Date(),
         updatedAt: new Date(),
-      });
+      } as never);
 
       const request = createRequest({
         name: "Test User",

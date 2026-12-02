@@ -17,18 +17,22 @@ interface RateLimiterOptions {
   max: number;
   /** Time window in seconds. */
   windowSeconds: number;
+  /** Maximum number of tracked identifiers to prevent unbounded memory growth. */
+  maxEntries?: number;
 }
 
 export class RateLimiter {
   private store = new Map<string, RateLimitEntry>();
   private readonly max: number;
   private readonly windowMs: number;
+  private readonly maxEntries: number;
   // Cleanup stale entries every 60 s to prevent memory leaks
   private cleanupInterval: ReturnType<typeof setInterval>;
 
   constructor(opts: RateLimiterOptions) {
     this.max = opts.max;
     this.windowMs = opts.windowSeconds * 1000;
+    this.maxEntries = opts.maxEntries ?? 10_000;
     this.cleanupInterval = setInterval(() => this.cleanup(), 60_000);
     // Allow the process to exit without waiting for the interval
     if (this.cleanupInterval.unref) {
@@ -46,6 +50,13 @@ export class RateLimiter {
 
     let entry = this.store.get(identifier);
     if (!entry) {
+      // Evict oldest entry if store reaches maxEntries to bound memory usage
+      if (this.store.size >= this.maxEntries) {
+        const oldestKey = this.store.keys().next().value;
+        if (oldestKey !== undefined) {
+          this.store.delete(oldestKey);
+        }
+      }
       entry = { timestamps: [] };
       this.store.set(identifier, entry);
     }
@@ -57,11 +68,16 @@ export class RateLimiter {
       // Earliest timestamp that will leave the window
       const oldest = entry.timestamps[0];
       const retryAfterMs = oldest + this.windowMs - now;
-      return { allowed: false, retryAfterSeconds: Math.ceil(retryAfterMs / 1000) };
+      return { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil(retryAfterMs / 1000)) };
     }
 
     entry.timestamps.push(now);
     return { allowed: true, remaining: this.max - entry.timestamps.length };
+  }
+
+  /** Reset stored entries (useful for testing). */
+  reset() {
+    this.store.clear();
   }
 
   private cleanup() {
@@ -74,6 +90,18 @@ export class RateLimiter {
       }
     }
   }
+}
+
+/**
+ * Extract a client identifier (IP address) from request headers.
+ */
+export function getClientIp(headers: Headers): string {
+  const forwarded = headers.get("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return headers.get("x-real-ip")?.trim() || "unknown";
 }
 
 // ---------------------------------------------------------------------------
@@ -91,3 +119,22 @@ export const mcpWriteToolLimiter = new RateLimiter({ max: 5, windowSeconds: 60 }
 
 /** AI-powered tools (improve_prompt) – 2 req / min per identifier */
 export const mcpAiToolLimiter = new RateLimiter({ max: 2, windowSeconds: 60 });
+
+// ---------------------------------------------------------------------------
+// Pre-configured limiters for application API routes
+// ---------------------------------------------------------------------------
+
+/** AI semantic search – 15 req / min per IP or user */
+export const aiSearchLimiter = new RateLimiter({ max: 15, windowSeconds: 60 });
+
+/** AI text generation (improve, translate, SQL) – 10 req / min per user */
+export const aiGenerationLimiter = new RateLimiter({ max: 10, windowSeconds: 60 });
+
+/** Prompt builder streaming chat – 10 req / min per user */
+export const promptBuilderLimiter = new RateLimiter({ max: 10, windowSeconds: 60 });
+
+/** File uploads – 15 req / min per user */
+export const uploadLimiter = new RateLimiter({ max: 15, windowSeconds: 60 });
+
+/** Registration attempts – 5 req / 15 min per IP */
+export const authRegisterLimiter = new RateLimiter({ max: 5, windowSeconds: 900 });

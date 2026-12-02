@@ -37,6 +37,31 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  // Security headers
+  async headers() {
+    const baseSecurityHeaders = [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      { key: "X-DNS-Prefetch-Control", value: "on" },
+      { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+    ];
+
+    return [
+      {
+        // All routes except /embed get clickjacking protection
+        source: "/((?!embed).*)",
+        headers: [
+          ...baseSecurityHeaders,
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+        ],
+      },
+      {
+        // /embed is intentionally embeddable via iframe
+        source: "/embed/:path*",
+        headers: baseSecurityHeaders,
+      },
+    ];
+  },
   // Redirects
   async redirects() {
     return [
@@ -69,9 +94,9 @@ export default withSentryConfig(withMDX(withNextIntl(nextConfig)), {
   // For all available options, see:
   // https://www.npmjs.com/package/@sentry/webpack-plugin#options
 
-  org: "promptschat",
+  org: process.env.SENTRY_ORG || "prompts-hero",
 
-  project: "prompts-chat",
+  project: process.env.SENTRY_PROJECT || "prompts-hero",
 
   // Only print logs for uploading source maps in CI
   silent: !process.env.CI,

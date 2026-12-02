@@ -1,7 +1,10 @@
 import { NextRequest } from "next/server";
 import OpenAI from "openai";
+import { z } from "zod";
 import { auth } from "@/lib/auth";
+import { db } from "@/lib/db";
 import { getConfig } from "@/lib/config";
+import { promptBuilderLimiter } from "@/lib/rate-limit";
 import {
   PROMPT_BUILDER_TOOLS,
   executeToolCall,
@@ -14,53 +17,38 @@ const promptBuilderAgentPrompt = loadPrompt("src/app/api/prompt-builder/chat/pro
 
 const GENERATIVE_MODEL = process.env.OPENAI_GENERATIVE_MODEL || "gpt-4o-mini";
 
-// Rate limiting configuration
-const RATE_LIMIT_WINDOW_MS = 60 * 1000; // 1 minute
-const RATE_LIMIT_MAX_REQUESTS = 10; // 10 requests per minute per user
-
-// In-memory rate limit store (resets on server restart)
-const rateLimitStore = new Map<string, { count: number; resetAt: number }>();
-
-function checkRateLimit(userId: string): { allowed: boolean; remaining: number; resetIn: number } {
-  const now = Date.now();
-  const userLimit = rateLimitStore.get(userId);
-
-  if (!userLimit || now > userLimit.resetAt) {
-    // Reset or initialize
-    rateLimitStore.set(userId, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
-    return { allowed: true, remaining: RATE_LIMIT_MAX_REQUESTS - 1, resetIn: RATE_LIMIT_WINDOW_MS };
-  }
-
-  if (userLimit.count >= RATE_LIMIT_MAX_REQUESTS) {
-    return { allowed: false, remaining: 0, resetIn: userLimit.resetAt - now };
-  }
-
-  userLimit.count++;
-  return { allowed: true, remaining: RATE_LIMIT_MAX_REQUESTS - userLimit.count, resetIn: userLimit.resetAt - now };
-}
-
 const SYSTEM_PROMPT = getSystemPrompt(promptBuilderAgentPrompt);
 
-interface ChatMessage {
-  role: "user" | "assistant" | "system";
-  content: string;
-  toolCalls?: Array<{
-    id: string;
-    name: string;
-    arguments: string;
-  }>;
-  toolResults?: Array<{
-    id: string;
-    result: unknown;
-  }>;
-}
+const chatMessageSchema = z.object({
+  role: z.enum(["user", "assistant", "system"]),
+  content: z.string().max(15000),
+  toolCalls: z.array(z.object({
+    id: z.string(),
+    name: z.string(),
+    arguments: z.string(),
+  })).optional(),
+  toolResults: z.array(z.object({
+    id: z.string(),
+    result: z.unknown(),
+  })).optional(),
+});
 
-interface RequestBody {
-  messages: ChatMessage[];
-  currentState: PromptBuilderState;
-  availableTags: Array<{ id: string; name: string; slug: string; color: string }>;
-  availableCategories: Array<{ id: string; name: string; slug: string; parentId: string | null }>;
-}
+const requestBodySchema = z.object({
+  messages: z.array(chatMessageSchema).min(1).max(50),
+  currentState: z.object({
+    title: z.string().max(300).default(""),
+    description: z.string().max(1000).default(""),
+    content: z.string().max(30000).default(""),
+    type: z.enum(["TEXT", "IMAGE", "VIDEO", "AUDIO", "STRUCTURED", "TASTE"]).default("TEXT"),
+    structuredFormat: z.enum(["JSON", "YAML"]).optional(),
+    categoryId: z.string().optional(),
+    tagIds: z.array(z.string()).default([]),
+    isPrivate: z.boolean().default(false),
+    requiresMediaUpload: z.boolean().default(false),
+    requiredMediaType: z.enum(["IMAGE", "VIDEO", "DOCUMENT"]).optional(),
+    requiredMediaCount: z.number().int().min(1).max(10).optional(),
+  }),
+});
 
 export async function POST(request: NextRequest) {
   const session = await auth();
@@ -73,17 +61,18 @@ export async function POST(request: NextRequest) {
 
   // Check rate limit
   const userId = session.user.id || session.user.email || "anonymous";
-  const rateLimit = checkRateLimit(userId);
+  const rateLimit = promptBuilderLimiter.check(userId);
   if (!rateLimit.allowed) {
     return new Response(JSON.stringify({ 
       error: "Rate limit exceeded. Please try again later.",
-      resetIn: Math.ceil(rateLimit.resetIn / 1000)
+      resetIn: rateLimit.retryAfterSeconds
     }), {
       status: 429,
       headers: { 
         "Content-Type": "application/json",
         "X-RateLimit-Remaining": "0",
-        "X-RateLimit-Reset": String(Math.ceil(rateLimit.resetIn / 1000)),
+        "X-RateLimit-Reset": String(rateLimit.retryAfterSeconds),
+        "Retry-After": String(rateLimit.retryAfterSeconds),
       },
     });
   }
@@ -104,8 +93,37 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  const body: RequestBody = await request.json();
-  const { messages, currentState, availableTags, availableCategories } = body;
+  let rawBody: unknown;
+  try {
+    rawBody = await request.json();
+  } catch {
+    return new Response(JSON.stringify({ error: "Invalid JSON body" }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  const parsed = requestBodySchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return new Response(JSON.stringify({ error: "Invalid request body" }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  const { messages, currentState } = parsed.data;
+
+  // Load tags and categories from DB server-side to prevent system prompt injection
+  const [availableTags, availableCategories] = await Promise.all([
+    db.tag.findMany({
+      select: { id: true, name: true, slug: true, color: true },
+      orderBy: { name: "asc" },
+    }),
+    db.category.findMany({
+      select: { id: true, name: true, slug: true, parentId: true },
+      orderBy: [{ order: "asc" }, { name: "asc" }],
+    }),
+  ]);
 
   // Create a streaming response using TransformStream for better Node.js compatibility
   const encoder = new TextEncoder();
@@ -198,7 +216,7 @@ CRITICAL: When editing content, you MUST preserve the FULL content above. Do NOT
       }
 
       // Agentic loop with streaming
-      let state = { ...currentState };
+      let state: PromptBuilderState = { ...currentState };
       let loopCount = 0;
       const maxLoops = 10;
       const allToolCalls: Array<{ id: string; name: string; arguments: string; result: unknown }> = [];
@@ -299,6 +317,12 @@ CRITICAL: When editing content, you MUST preserve the FULL content above. Do NOT
             await send({ type: "tool_call", toolCall: toolCallResult });
           } catch (e) {
             console.error("Tool call error:", e);
+            // Always push a tool result so the next OpenAI turn remains valid
+            toolResults.push({
+              id: toolCall.id,
+              name: toolCall.name,
+              result: { error: "Failed to parse or execute tool call" },
+            });
           }
         }
 

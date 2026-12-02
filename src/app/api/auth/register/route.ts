@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { isUniqueConstraintViolation } from "@/lib/db-errors";
 import { getConfig } from "@/lib/config";
+import { authRegisterLimiter, getClientIp } from "@/lib/rate-limit";
 
 // Trim before validation to prevent unicode/whitespace tricks that bypass uniqueness checks (e.g. "admin@x.com\u200B" vs "admin@x.com") on certain DBMS
 const trimmed = z.preprocess((v) => (typeof v === "string" ? v.trim() : v), z.string());
@@ -23,6 +24,19 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "registration_disabled", message: "Registration is disabled" },
         { status: 403 }
+      );
+    }
+
+    // Rate limit registration attempts per IP
+    const clientIp = getClientIp(request.headers);
+    const rateLimit = authRegisterLimiter.check(clientIp);
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { error: "rate_limit", message: "Too many registration attempts. Please try again later." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+        }
       );
     }
 

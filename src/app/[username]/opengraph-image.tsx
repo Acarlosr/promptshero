@@ -161,6 +161,7 @@ export default async function OGImage({ params }: { params: Promise<{ username: 
           {user.avatar ? (
             <img
               src={user.avatar}
+              alt={user.name || user.username}
               width={180}
               height={180}
               style={{

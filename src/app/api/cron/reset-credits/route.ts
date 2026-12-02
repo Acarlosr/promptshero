@@ -1,5 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
+import { timingSafeEqual } from "crypto";
 import { db } from "@/lib/db";
+
+function isSecretMatch(provided: string | undefined, expected: string): boolean {
+  if (!provided) return false;
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
 
 /**
  * Cron job endpoint to reset daily generation credits for all users.
@@ -26,9 +35,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const providedSecret = authHeader?.replace("Bearer ", "");
+  const providedSecret = authHeader?.startsWith("Bearer ")
+    ? authHeader.slice("Bearer ".length)
+    : undefined;
 
-  if (providedSecret !== cronSecret) {
+  if (!isSecretMatch(providedSecret, cronSecret)) {
     return NextResponse.json(
       { error: "Unauthorized" },
       { status: 401 }

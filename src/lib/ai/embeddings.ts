@@ -61,12 +61,12 @@ export async function translateQueryToEnglish(query: string): Promise<string> {
 }
 
 /**
- * Check if a string contains non-ASCII characters (likely non-English)
+ * Check if a string contains non-ASCII letters (likely non-English),
+ * ignoring common English typographic punctuation (smart quotes, dashes, ellipsis).
  */
 function containsNonEnglish(text: string): boolean {
-  // Check for characters outside basic ASCII range (excluding common punctuation)
-  // This catches Chinese, Arabic, Japanese, Korean, Cyrillic, etc.
-  return /[^\x00-\x7F]/.test(text);
+  const withoutCommonPunctuation = text.replace(/[\u2013\u2014\u2018\u2019\u201C\u201D\u2026]/g, "");
+  return /[^\x00-\x7F]/.test(withoutCommonPunctuation);
 }
 
 export async function generateEmbedding(text: string): Promise<number[]> {
@@ -161,6 +161,8 @@ export async function generateAllEmbeddings(
 }
 
 function cosineSimilarity(a: number[], b: number[]): number {
+  if (a.length === 0 || a.length !== b.length) return 0;
+
   let dotProduct = 0;
   let normA = 0;
   let normB = 0;
@@ -170,8 +172,11 @@ function cosineSimilarity(a: number[], b: number[]): number {
     normA += a[i] * a[i];
     normB += b[i] * b[i];
   }
+
+  const denominator = Math.sqrt(normA) * Math.sqrt(normB);
+  if (denominator === 0) return 0;
   
-  return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
+  return dotProduct / denominator;
 }
 
 export interface SemanticSearchResult {
@@ -289,7 +294,11 @@ export async function semanticSearch(
   // Sort by similarity and return top results
   scoredPrompts.sort((a, b) => b.similarity - a.similarity);
 
-  return scoredPrompts.slice(0, limit).map(({ _count, embedding, ...rest }) => rest);
+  return scoredPrompts.slice(0, limit).map(({ _count: _unusedCount, embedding: _unusedEmbedding, ...rest }) => {
+    void _unusedCount;
+    void _unusedEmbedding;
+    return rest;
+  });
 }
 
 export async function isAISearchEnabled(): Promise<boolean> {

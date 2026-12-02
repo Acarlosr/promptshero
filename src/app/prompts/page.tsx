@@ -1,5 +1,6 @@
 import { Metadata } from "next";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { getTranslations } from "next-intl/server";
 import { unstable_cache } from "next/cache";
 import { Suspense } from "react";
@@ -14,7 +15,18 @@ import { McpServerPopup } from "@/components/mcp/mcp-server-popup";
 import { db } from "@/lib/db";
 import { isAISearchEnabled, semanticSearch } from "@/lib/ai/embeddings";
 import { isAIGenerationEnabled } from "@/lib/ai/generation";
+import { aiSearchLimiter, getClientIp } from "@/lib/rate-limit";
 import config from "@/../prompts.config";
+
+const VALID_PROMPT_TYPES = new Set([
+  "TEXT",
+  "IMAGE",
+  "VIDEO",
+  "AUDIO",
+  "STRUCTURED",
+  "SKILL",
+  "TASTE",
+]);
 
 export const revalidate = 60;
 
@@ -69,93 +81,123 @@ const getTags = unstable_cache(
   { tags: ["tags"], revalidate: 60 }
 );
 
-// Query for prompts list (cached)
+// Shared prompt query helper — explicitly selects fields to exclude the heavy `embedding` JSON column
+async function fetchPromptsPage(
+  where: Record<string, unknown>,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  orderBy: any,
+  perPage: number
+) {
+  const [promptsRaw, totalCount] = await Promise.all([
+    db.prompt.findMany({
+      where,
+      orderBy,
+      skip: 0,
+      take: perPage,
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        description: true,
+        content: true,
+        type: true,
+        isPrivate: true,
+        mediaUrl: true,
+        viewCount: true,
+        createdAt: true,
+        updatedAt: true,
+        authorId: true,
+        categoryId: true,
+        requiredMediaCount: true,
+        requiredMediaType: true,
+        requiresMediaUpload: true,
+        structuredFormat: true,
+        featuredAt: true,
+        isFeatured: true,
+        isUnlisted: true,
+        bestWithModels: true,
+        bestWithMCP: true,
+        workflowLink: true,
+        author: {
+          select: {
+            id: true,
+            name: true,
+            username: true,
+            avatar: true,
+            verified: true,
+          },
+        },
+        category: {
+          include: {
+            parent: {
+              select: { id: true, name: true, slug: true },
+            },
+          },
+        },
+        tags: {
+          include: {
+            tag: true,
+          },
+        },
+        contributors: {
+          select: {
+            id: true,
+            username: true,
+            name: true,
+            avatar: true,
+          },
+        },
+        _count: {
+          select: {
+            votes: true,
+            contributors: true,
+            outgoingConnections: { where: { label: { not: "related" } } },
+            incomingConnections: { where: { label: { not: "related" } } },
+          },
+        },
+        userExamples: {
+          take: 5,
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            mediaUrl: true,
+            user: {
+              select: {
+                username: true,
+                name: true,
+                avatar: true,
+              },
+            },
+          },
+        },
+      },
+    }),
+    db.prompt.count({ where }),
+  ]);
+
+  return {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    prompts: promptsRaw.map((p: any) => ({
+      ...p,
+      voteCount: p._count.votes,
+      contributorCount: p._count.contributors,
+      contributors: p.contributors,
+    })),
+    total: totalCount,
+  };
+}
+
+// Query for prompts list (cached for low-cardinality filter combinations)
 function getCachedPrompts(
   where: Record<string, unknown>,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   orderBy: any,
   perPage: number
 ) {
-  // Create a stable cache key from the query parameters
   const cacheKey = JSON.stringify({ where, orderBy, perPage });
-  
-  return unstable_cache(
-    async () => {
-      const [promptsRaw, totalCount] = await Promise.all([
-        db.prompt.findMany({
-          where,
-          orderBy,
-          skip: 0,
-          take: perPage,
-          include: {
-            author: {
-              select: {
-                id: true,
-                name: true,
-                username: true,
-                avatar: true,
-                verified: true,
-              },
-            },
-            category: {
-              include: {
-                parent: {
-                  select: { id: true, name: true, slug: true },
-                },
-              },
-            },
-            tags: {
-              include: {
-                tag: true,
-              },
-            },
-            contributors: {
-              select: {
-                id: true,
-                username: true,
-                name: true,
-                avatar: true,
-              },
-            },
-            _count: {
-              select: {
-                votes: true,
-                contributors: true,
-                outgoingConnections: { where: { label: { not: "related" } } },
-                incomingConnections: { where: { label: { not: "related" } } },
-              },
-            },
-            userExamples: {
-              take: 5,
-              orderBy: { createdAt: "desc" },
-              select: {
-                id: true,
-                mediaUrl: true,
-                user: {
-                  select: {
-                    username: true,
-                    name: true,
-                    avatar: true,
-                  },
-                },
-              },
-            },
-          },
-        }),
-        db.prompt.count({ where }),
-      ]);
 
-      return {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        prompts: promptsRaw.map((p: any) => ({
-          ...p,
-          voteCount: p._count.votes,
-          contributorCount: p._count.contributors,
-          contributors: p.contributors,
-        })),
-        total: totalCount,
-      };
-    },
+  return unstable_cache(
+    () => fetchPromptsPage(where, orderBy, perPage),
     ["prompts", cacheKey],
     { tags: ["prompts"], revalidate: 60 }
   )();
@@ -179,28 +221,35 @@ export default async function PromptsPage({ searchParams }: PromptsPageProps) {
   const params = await searchParams;
   
   const perPage = 24;
+  const sanitizedQuery = params.q?.trim().slice(0, 200);
+  const validatedType = params.type && VALID_PROMPT_TYPES.has(params.type) ? params.type : undefined;
   const aiSearchAvailable = await isAISearchEnabled();
   const aiGenerationAvailable = await isAIGenerationEnabled();
-  const useAISearch = aiSearchAvailable && params.ai === "1" && params.q;
+  const useAISearch = aiSearchAvailable && params.ai === "1" && Boolean(sanitizedQuery);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let prompts: any[] = [];
   let total = 0;
 
-  if (useAISearch && params.q) {
-    // Use AI semantic search - combine keywords into a single search query
-    try {
-      // Join comma-separated keywords with spaces for a single semantic search
-      const searchQuery = params.q.split(",").map(k => k.trim()).filter(Boolean).join(" ");
-      const aiResults = await semanticSearch(searchQuery, perPage);
-      
-      prompts = aiResults.map((p) => ({
-        ...p,
-        contributorCount: 0,
-      }));
-      total = prompts.length;
-    } catch {
-      // Fallback to regular search on error
+  if (useAISearch && sanitizedQuery) {
+    // Rate-limit SSR AI semantic search by client IP before invoking OpenAI
+    const reqHeaders = await headers();
+    const rateLimit = aiSearchLimiter.check(getClientIp(reqHeaders));
+
+    if (rateLimit.allowed) {
+      try {
+        // Join comma-separated keywords with spaces for a single semantic search
+        const searchQuery = sanitizedQuery.split(",").map(k => k.trim()).filter(Boolean).join(" ");
+        const aiResults = await semanticSearch(searchQuery, perPage);
+        
+        prompts = aiResults.map((p) => ({
+          ...p,
+          contributorCount: 0,
+        }));
+        total = prompts.length;
+      } catch {
+        // Fallback to regular search on error
+      }
     }
   }
   
@@ -216,9 +265,9 @@ export default async function PromptsPage({ searchParams }: PromptsPageProps) {
       incomingConnections: { none: { label: { not: "related" } } },
     };
     
-    if (params.q) {
+    if (sanitizedQuery) {
       // Handle comma-separated keywords
-      const keywords = params.q.split(",").map(k => k.trim()).filter(Boolean);
+      const keywords = sanitizedQuery.split(",").map(k => k.trim()).filter(Boolean).slice(0, 10);
       if (keywords.length > 1) {
         // Multiple keywords - match any of them
         where.OR = keywords.flatMap(keyword => [
@@ -229,15 +278,15 @@ export default async function PromptsPage({ searchParams }: PromptsPageProps) {
       } else {
         // Single keyword
         where.OR = [
-          { title: { contains: params.q, mode: "insensitive" } },
-          { content: { contains: params.q, mode: "insensitive" } },
-          { description: { contains: params.q, mode: "insensitive" } },
+          { title: { contains: sanitizedQuery, mode: "insensitive" } },
+          { content: { contains: sanitizedQuery, mode: "insensitive" } },
+          { description: { contains: sanitizedQuery, mode: "insensitive" } },
         ];
       }
     }
     
-    if (params.type) {
-      where.type = params.type;
+    if (validatedType) {
+      where.type = validatedType;
     }
     
     if (params.category) {
@@ -272,8 +321,10 @@ export default async function PromptsPage({ searchParams }: PromptsPageProps) {
       orderBy = { votes: { _count: "desc" } };
     }
 
-    // Fetch initial prompts (first page) - cached
-    const result = await getCachedPrompts(where, orderBy, perPage);
+    // Avoid polluting Next.js Data Cache with high-cardinality free-text search queries
+    const result = sanitizedQuery
+      ? await fetchPromptsPage(where, orderBy, perPage)
+      : await getCachedPrompts(where, orderBy, perPage);
     prompts = result.prompts;
     total = result.total;
   }

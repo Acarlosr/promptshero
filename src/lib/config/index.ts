@@ -80,6 +80,20 @@ export function defineConfig(config: PromptsConfig): PromptsConfig {
   return config;
 }
 
+/**
+ * Returns the normalized list of enabled auth providers from config.
+ * Supports both the current `providers` array and the deprecated `provider` string.
+ */
+export function getAuthProviders(config: PromptsConfig): string[] {
+  if (config.auth.providers && config.auth.providers.length > 0) {
+    return config.auth.providers;
+  }
+  if (config.auth.provider) {
+    return [config.auth.provider];
+  }
+  return ["credentials"];
+}
+
 // Load the user's config
 let cachedConfig: PromptsConfig | null = null;
 

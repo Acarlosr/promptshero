@@ -11,7 +11,7 @@ import { WebsiteStructuredData } from "@/components/seo/structured-data";
 import { AppBanner } from "@/components/layout/app-banner";
 import { AnnouncementBanner } from "@/components/layout/announcement-banner";
 import { LocaleDetector } from "@/components/providers/locale-detector";
-import { getConfig } from "@/lib/config";
+import { getConfig, getAuthProviders } from "@/lib/config";
 import { isRtlLocale } from "@/lib/i18n/config";
 import "./globals.css";
 
@@ -39,7 +39,7 @@ const playfairDisplay = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXTAUTH_URL || "http://localhost:3000"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || "http://localhost:3000"),
   title: {
     default: "Prompts Hero - AI Prompts Community",
     template: "%s | Prompts Hero",
@@ -95,7 +95,6 @@ export const metadata: Metadata = {
     description:
       "Discover, collect, and share the best AI prompts for ChatGPT, Claude, Gemini, and more.",
     images: ["/og.png"],
-    creator: "@promptschat",
   },
   robots: {
     index: true,
@@ -109,7 +108,7 @@ export const metadata: Metadata = {
     },
   },
   alternates: {
-    canonical: process.env.NEXTAUTH_URL || "http://localhost:3000",
+    canonical: process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || "http://localhost:3000",
   },
 };
 
@@ -195,7 +194,7 @@ export default async function RootLayout({
               <LocaleDetector />
               <div className="relative min-h-screen flex flex-col">
                 <AnnouncementBanner />
-                <Header authProvider={config.auth.provider} allowRegistration={config.auth.allowRegistration} />
+                <Header authProviders={getAuthProviders(config)} allowRegistration={config.auth.allowRegistration} />
                 <main className="flex-1">{children}</main>
                 <Footer />
                 <CookieConsentBanner />

@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { generateSQL, isAIGenerationEnabled } from "@/lib/ai/generation";
 import { auth } from "@/lib/auth";
+import { aiGenerationLimiter } from "@/lib/rate-limit";
+
+const sqlRequestSchema = z.object({
+  prompt: z.string().trim().min(1, "Prompt is required").max(2000, "Prompt is too long"),
+});
 
 export async function POST(request: NextRequest) {
   try {
@@ -10,6 +16,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: "Authentication required" },
         { status: 401 }
+      );
+    }
+
+    const rateLimit = aiGenerationLimiter.check(`sql:${session.user.id}`);
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { error: "Rate limit exceeded. Please try again later." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+        }
       );
     }
     
@@ -22,16 +39,16 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { prompt } = body;
+    const parsed = sqlRequestSchema.safeParse(body);
 
-    if (!prompt || prompt.trim().length === 0) {
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: "Prompt is required" },
+        { error: parsed.error.issues[0]?.message || "Prompt is required" },
         { status: 400 }
       );
     }
 
-    const sql = await generateSQL(prompt);
+    const sql = await generateSQL(parsed.data.prompt);
 
     return NextResponse.json({ sql });
   } catch (error) {
